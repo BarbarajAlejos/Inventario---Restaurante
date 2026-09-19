@@ -1,0 +1,18 @@
+# Backend - Java/Maven
+backend/target/
+
+# Configuración con datos sensibles - NUNCA subir
+backend/src/main/resources/application.properties
+
+# PDFs (contienen datos reales de ventas del negocio)
+*.pdf
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Frontend (para cuando lo creemos)
+frontend/node_modules/
+frontend/dist/
+frontend/build/
