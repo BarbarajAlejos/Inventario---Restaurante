@@ -1,13 +1,9 @@
 package com.inventario.backend.model;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import lombok.Data;
 
+/** Nombre tal como aparece en el informe del POS (SANDWICH DEMO...). */
 @Entity
 @Table(name = "productos_vendibles")
 @Data
@@ -18,5 +14,5 @@ public class ProductoVendible {
     private Long id;
 
     @Column(nullable = false, unique = true)
-    private String nombre; // ej: "Churrasco 300g", "Bandeja", "Gaseosa Coca-Cola"
+    private String nombre;
 }

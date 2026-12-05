@@ -1,15 +1,11 @@
 package com.inventario.backend.model;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import lombok.Data;
 
+import java.math.BigDecimal;
+
+/** Una línea de receta: cuántas unidades de un Producto consume un ProductoVendible. */
 @Entity
 @Table(name = "receta_detalle")
 @Data
@@ -27,6 +23,6 @@ public class RecetaDetalle {
     @JoinColumn(name = "producto_id", nullable = false)
     private Producto producto;
 
-    @Column(nullable = false)
-    private Integer cantidad; // cuántas unidades de "producto" consume este vendible
+    @Column(nullable = false, precision = 12, scale = 3)
+    private BigDecimal cantidad;
 }

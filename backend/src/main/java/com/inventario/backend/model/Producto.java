@@ -1,13 +1,10 @@
 package com.inventario.backend.model;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
+import java.math.BigDecimal;
 import lombok.Data;
 
+/** Insumo real que se controla en el inventario (Pan demo, Queso demo...). */
 @Entity
 @Table(name = "productos")
 @Data
@@ -20,9 +17,14 @@ public class Producto {
     @Column(nullable = false, unique = true)
     private String nombre;
 
-    @Column(nullable = false)
-    private Integer stockActual;
+    /** Cantidad contada antes del primer día en el sistema (punto de partida del historial). */
+    @Column(nullable = false, precision = 12, scale = 3)
+    private BigDecimal stockActual = BigDecimal.ZERO;
 
-    @Column(nullable = false)
-    private Integer stockMinimo;
+    @Column(nullable = false, precision = 12, scale = 3)
+    private BigDecimal stockMinimo = BigDecimal.TEN;
+
+    /** Solo para agrupar en pantalla: "Carnes y proteínas", "Bebidas y licores". */
+    @Column(length = 60)
+    private String categoria;
 }

@@ -11,14 +11,10 @@ import java.io.IOException;
 @Component
 public class LectorPdfVentas {
 
-    /**
-     * Extrae todo el texto plano de un PDF de ventas.
-     * Por ahora solo devuelve el texto crudo, sin interpretarlo todavía.
-     */
+    /** Extrae todo el texto plano del PDF de ventas. */
     public String extraerTexto(MultipartFile archivo) throws IOException {
         try (PDDocument documento = Loader.loadPDF(archivo.getBytes())) {
-            PDFTextStripper stripper = new PDFTextStripper();
-            return stripper.getText(documento);
+            return new PDFTextStripper().getText(documento);
         }
     }
 }

@@ -1,11 +1,12 @@
 package com.inventario.backend.repository;
 
-import java.util.List;
-
+import com.inventario.backend.model.RecetaDetalle;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-import com.inventario.backend.model.RecetaDetalle;
+import java.util.List;
 
 public interface RecetaDetalleRepository extends JpaRepository<RecetaDetalle, Long> {
     List<RecetaDetalle> findByProductoVendibleId(Long productoVendibleId);
+
+    void deleteByProductoVendibleId(Long productoVendibleId);
 }

@@ -1,17 +1,15 @@
 package com.inventario.backend.model;
 
-import java.time.LocalDate;
-
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import lombok.Data;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
+/**
+ * Una fila de la hoja de inventario: un producto en un día.
+ * stockFinal = stockInicial + entradas - salidas - salidasManuales + ajuste
+ */
 @Entity
 @Table(name = "inventario_diario")
 @Data
@@ -28,15 +26,37 @@ public class InventarioDiario {
     @JoinColumn(name = "producto_id", nullable = false)
     private Producto producto;
 
-    @Column(nullable = false)
-    private Integer stockInicial; // lo que quedó el día anterior
+    /** Viene: lo que quedó el último día anterior (o el stock inicial del producto). */
+    @Column(nullable = false, precision = 12, scale = 3)
+    private BigDecimal stockInicial = BigDecimal.ZERO;
 
-    @Column(nullable = false)
-    private Integer entradas; // compras/ingresos del día
+    /** Indica que Viene fue editado manualmente para este día. */
+    @Column(name = "viene_editado", nullable = false)
+    private boolean vieneEditado = false;
 
-    @Column(nullable = false)
-    private Integer salidas; // consumido según ventas
+    /** Comentario más reciente del ajuste, solo para mostrarlo en la hoja. */
+    @Transient
+    private String comentarioAjuste;
 
-    @Column(nullable = false)
-    private Integer stockFinal; // stockInicial + entradas - salidas
+    @Transient
+    private String comentarioViene;
+
+    /** Entra: compras o ingresos, se digitan a mano. */
+    @Column(nullable = false, precision = 12, scale = 3)
+    private BigDecimal entradas = BigDecimal.ZERO;
+
+    /** Sale calculado automáticamente a partir de las ventas y las recetas. */
+    @Column(nullable = false, precision = 12, scale = 3)
+    private BigDecimal salidas = BigDecimal.ZERO;
+
+    /** Sale registrado a mano (por ejemplo, botellas de licor abiertas). */
+    @Column(nullable = false, precision = 12, scale = 3)
+    private BigDecimal salidasManuales = BigDecimal.ZERO;
+
+    /** Corrección (+/-) después de un conteo físico; es el numerito que se anota junto al total. */
+    @Column(nullable = false, precision = 12, scale = 3)
+    private BigDecimal ajuste = BigDecimal.ZERO;
+
+    @Column(nullable = false, precision = 12, scale = 3)
+    private BigDecimal stockFinal = BigDecimal.ZERO;
 }

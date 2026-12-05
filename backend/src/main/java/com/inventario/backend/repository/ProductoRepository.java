@@ -1,10 +1,9 @@
 package com.inventario.backend.repository;
 
-import java.util.Optional;
-
+import com.inventario.backend.model.Producto;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-import com.inventario.backend.model.Producto;
+import java.util.Optional;
 
 public interface ProductoRepository extends JpaRepository<Producto, Long> {
     Optional<Producto> findByNombre(String nombre);

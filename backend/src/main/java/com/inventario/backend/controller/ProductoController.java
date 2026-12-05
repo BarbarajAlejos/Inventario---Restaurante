@@ -1,8 +1,7 @@
 package com.inventario.backend.controller;
 
-import java.util.List;
-
-import org.springframework.beans.factory.annotation.Autowired;
+import com.inventario.backend.model.Producto;
+import com.inventario.backend.service.ProductoService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,50 +12,46 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.inventario.backend.model.Producto;
-import com.inventario.backend.service.ProductoService;
+import java.util.List;
+import jakarta.servlet.http.HttpSession;
+import java.math.BigDecimal;
 
 @RestController
 @RequestMapping("/api/productos")
 public class ProductoController {
 
-    @Autowired
-    private ProductoService productoService;
+    private final ProductoService service;
 
-    @GetMapping
-    public List<Producto> listarTodos() {
-        return productoService.listarTodos();
+    public ProductoController(ProductoService service) {
+        this.service = service;
     }
 
-    @GetMapping("/{id}")
-    public ResponseEntity<Producto> buscarPorId(@PathVariable Long id) {
-        return productoService.buscarPorId(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+    @GetMapping
+    public List<Producto> listar() {
+        return service.listar();
     }
 
     @PostMapping
     public Producto crear(@RequestBody Producto producto) {
-        return productoService.guardar(producto);
+        return service.crear(producto);
+    }
+
+    @PostMapping("/bulk")
+    public List<Producto> crearVarios(@RequestBody List<Producto> productos) {
+        return service.crearVarios(productos);
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Producto> actualizar(@PathVariable Long id, @RequestBody Producto datosNuevos) {
-        return productoService.buscarPorId(id)
-                .map(productoExistente -> {
-                    datosNuevos.setId(id);
-                    return ResponseEntity.ok(productoService.guardar(datosNuevos));
-                })
-                .orElse(ResponseEntity.notFound().build());
+    public Producto actualizar(@PathVariable("id") Long id, @RequestBody Producto producto, HttpSession session) {
+        if ("CAJA".equals(session.getAttribute("rol"))) {
+            return service.actualizarStockInicial(id, producto.getStockActual());
+        }
+        return service.actualizar(id, producto);
     }
 
-@PostMapping("/bulk")
-public List<Producto> crearVarios(@RequestBody List<Producto> productos) {
-    return productoService.guardarVarios(productos);
-}
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> eliminar(@PathVariable Long id) {
-        productoService.eliminar(id);
+    public ResponseEntity<Void> eliminar(@PathVariable("id") Long id) {
+        service.eliminar(id);
         return ResponseEntity.noContent().build();
     }
 }

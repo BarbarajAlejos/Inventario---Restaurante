@@ -1,17 +1,12 @@
 package com.inventario.backend.model;
 
-import java.time.LocalDateTime;
-
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import lombok.Data;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+/** Bitácora de correcciones manuales: qué calculó el sistema, qué se contó y por qué. */
 @Entity
 @Table(name = "ajustes")
 @Data
@@ -25,15 +20,23 @@ public class Ajuste {
     @JoinColumn(name = "inventario_diario_id", nullable = false)
     private InventarioDiario inventarioDiario;
 
-    @Column(nullable = false)
-    private Integer cantidadCalculada; // lo que dio el sistema
+    @Column(nullable = false, precision = 12, scale = 3)
+    private BigDecimal cantidadCalculada;
 
-    @Column(nullable = false)
-    private Integer cantidadReal; // lo que el usuario dice que hay de verdad
+    @Column(nullable = false, precision = 12, scale = 3)
+    private BigDecimal cantidadReal;
 
-    @Column(nullable = false)
-    private String motivo; // ej: "Merma", "Error de conteo", "Producto dañado"
+    @Column(nullable = true)
+    private String motivo;
 
     @Column(nullable = false)
     private LocalDateTime fechaAjuste;
+
+    /** CONTEO_REAL o SALIDA_MANUAL. Los registros antiguos se interpretan como CONTEO_REAL. */
+    @Column(length = 30)
+    private String tipo;
+
+    /** Usuario que registró el cambio (CAJA o ADMIN). */
+    @Column(length = 30)
+    private String usuario;
 }

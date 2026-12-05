@@ -1,10 +1,5 @@
 package com.inventario.backend.dto;
 
-import lombok.Data;
-
-@Data
-public class LineaVentaExtraida {
-    private String categoria;
-    private String descripcion;
-    private Integer cantidadVendida;
+/** Una línea del informe de ventas ya interpretada. */
+public record LineaVentaExtraida(String categoria, String descripcion, int cantidadVendida) {
 }
