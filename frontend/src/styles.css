@@ -1,4 +1,4 @@
-/* ---------- Tokens (identidad visual BA) ---------- */
+/* ---------- Tokens (salen de la carta del restaurante) ---------- */
 :root {
   --indigo: #45413F;
   --indigo-medio: #82736F;
@@ -424,3 +424,32 @@ h1, h2, h3, .cabecera h1, .titulo-seccion, .modal h2 { font-family: var(--titulo
 
 .hoja td.viene.modificado { background: #F8DEDE; color: #A33F49; box-shadow: inset 0 0 0 1px #D8898E; cursor: help; }
 .hoja td.viene.modificado:hover { background: #F3CBCD; }
+
+/* BA Gestión Empresarial: identidad local sin fuentes externas */
+:root { --indigo:#50121D; --indigo-medio:#806D5B; --indigo-claro:#E8DECE; --naranja:#A48E75; --naranja-oscuro:#50121D; --amarillo:#E8DECE; --fondo:#F8F5EF; --superficie:#fff; --linea:#D6C9B7; --texto:#30251F; --texto-suave:#67594D; --titulos:"Times New Roman",serif; --cuerpo:"Times New Roman",serif; }
+.app { display:block; }
+.lateral { position:sticky; top:0; z-index:20; height:auto; overflow:visible; display:flex; flex-direction:row; align-items:center; flex-wrap:wrap; background:#50121D; box-shadow:none; }
+.lateral .marca { background:transparent; color:white; padding:12px 22px; min-height:0; }
+.marca-nombre { color:white; font-size:30px; }
+.lateral nav { order:1; display:flex; flex-direction:row; flex-wrap:wrap; padding:0; flex:1; }
+.lateral .nav { border:0; border-bottom:2px solid transparent; padding:12px; color:#E8DECE; font-size:15px; background:none; }
+.lateral .nav.activa { border-bottom-color:#E8DECE; color:white; box-shadow:none; }
+.sesion-lateral { order:2; margin:0 12px 0 auto; padding:6px 12px; border:0; display:flex; flex-direction:row; align-items:center; gap:8px; }
+.sesion-lateral > span,.sesion-lateral small { display:none; }
+.sesion-lateral button { color:#E8DECE; margin:0; align-self:center; }
+main { padding:24px 20px 60px; }
+input,select,textarea,button { font-family:var(--cuerpo); }
+.btn.primario { background:#50121D; border-color:#50121D; }
+.btn.primario:hover:not(:disabled) { background:#400B14; }
+.btn,input,select,.tabla-marco,.hoja-marco,.zona { border-radius:3px; box-shadow:none; }
+.tabla th,.hoja thead th { background:#E8DECE; }
+.tabla tr.categoria th,.hoja tr.categoria th,.hoja .dia.con-ventas { background:#50121D; color:white; }
+.hoja .dia { background:#E8DECE; color:#30251F; }
+.login-pantalla { background:#F8F5EF; }
+.login-tarjeta { border-radius:3px; box-shadow:none; border:1px solid #D6C9B7; }
+.login-marca { color:#50121D; font-size:58px; letter-spacing:0; }
+.login-tarjeta h1 { color:#50121D; font-size:30px; }
+.ba-inicio h2 { color:#50121D; font-size:23px; margin:24px 0 12px; }
+.ba-resumen { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); background:#E8DECE; padding:18px; gap:20px; }
+.ba-resumen strong { display:block; font-size:28px; color:#50121D; }
+.cc{max-width:1100px;margin:auto;font-family:'Times New Roman',serif}.cc h2,.cc h3{color:#50121d}.cc-cols{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin:18px 0}.cc label{display:block;margin:8px 0}.cc input,.cc textarea{font:inherit;width:100%;padding:6px;border:1px solid #cdbda8;background:white;color:#30251f}.cc .cc-line{display:flex;align-items:center;gap:8px;margin:5px 0}.cc-line>*{flex:1;min-width:0}.cc-line button{flex:0}.cc-tot{display:flex;justify-content:space-between;background:#50121d;color:white;padding:18px;gap:12px}.cc-tot strong{display:block;font-size:1.5rem;margin-top:8px}.cc .cabecera input{width:auto}@media(max-width:700px){.cc-cols{grid-template-columns:1fr}.cc-tot{flex-wrap:wrap}}

@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 import java.math.BigDecimal;
 import lombok.Data;
 
-/** Insumo real que se controla en el inventario (Pan demo, Queso demo...). */
+/** Insumo real que se controla en el inventario (Churrasco, Chorizos, Gaseosa...). */
 @Entity
 @Table(name = "productos")
 @Data

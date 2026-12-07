@@ -6,6 +6,7 @@ import CargarVentas from './pages/CargarVentas.jsx';
 import Pendientes from './pages/Pendientes.jsx';
 import Productos from './pages/Productos.jsx';
 import Recetas from './pages/Recetas.jsx';
+import CierreCaja from './pages/CierreCaja.jsx';
 
 const PAGINAS = [
   { id: 'inventario', nombre: 'Inventario' },
@@ -13,6 +14,7 @@ const PAGINAS = [
   { id: 'pendientes', nombre: 'Pendientes', admin: true },
   { id: 'productos', nombre: 'Productos' },
   { id: 'recetas', nombre: 'Recetas', admin: true },
+  { id: 'cierre', nombre: 'Cierre de caja' },
 ];
 
 function Login({ onLogin }) {
@@ -38,8 +40,9 @@ function Login({ onLogin }) {
   return (
     <div className="login-pantalla">
       <form className="login-tarjeta" onSubmit={entrar}>
-        <div className="login-identidad"><span className="simbolo-marca">B</span><div><div className="login-marca">B.</div><p className="login-subtitulo">PLATAFORMA DE GESTIÓN</p></div></div>
-        <h1>Iniciar sesión</h1>
+        <div className="login-marca">BA.</div>
+        <h1>Bienvenido a BA Gestión Empresarial</h1>
+        <p className="sub">Inicia sesión para continuar.</p>
         <label>
           Usuario
           <select value={usuario} onChange={(e) => setUsuario(e.target.value)}>
@@ -133,7 +136,7 @@ export default function App() {
     <div className="app">
       <aside className="lateral">
         <div className="marca">
-          <div className="marca-identidad"><span className="simbolo-marca">B</span><div><span className="marca-nombre">B.</span><span className="marca-sub">PLATAFORMA DE GESTIÓN</span></div></div>
+          <div className="marca-identidad"><div><span className="marca-nombre">BA.</span></div></div>
         </div>
         <div className="sesion-lateral">
           <span>Sesión iniciada</span>
@@ -158,6 +161,7 @@ export default function App() {
       </aside>
 
       <main>
+        {pagina === 'cierre' && <CierreCaja notify={notify} />}
         {pagina === 'inventario' && listo && (
           <Inventario semana={semana} setSemana={setSemana} notify={notify} irA={setPagina} />
         )}
@@ -187,4 +191,15 @@ export default function App() {
       )}
     </div>
   );
+}
+
+function Inicio({ irA }) {
+  const [docs, setDocs] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => { api.documentos().then(setDocs).catch(e => setError(e.message)); }, []);
+  const hoy = toISO(new Date());
+  const diarios = (docs || []).filter(d => d.fecha === hoy);
+  return <section className="ba-inicio"><header className="cabecera"><div><p className="sub">{new Date().toLocaleDateString('es-CO', {dateStyle:'full'})}</p><h1>Bienvenido a BA Gestión Empresarial.</h1><p className="sub">Tu operación diaria, en un solo lugar.</p></div></header>
+  <h2>Resumen del día</h2>{error && <p role="alert">{error}</p>}<div className="ba-resumen"><div>Documentos cargados<strong>{docs ? diarios.length : '—'}</strong></div><div>Unidades procesadas<strong>{docs ? diarios.reduce((a,d)=>a+d.unidades,0) : '—'}</strong></div></div>
+  <h2>Operación diaria</h2><div className="acciones"><button className="btn" onClick={()=>irA('inventario')}>Consultar inventario</button><button className="btn" onClick={()=>irA('ventas')}>Cargar ventas</button></div></section>;
 }

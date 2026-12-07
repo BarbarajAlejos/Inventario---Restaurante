@@ -246,7 +246,7 @@ export default function CargarVentas({ notify, onProcesado, irA, esAdmin = false
                   <td className="num">{d.pendientes || ''}</td>
                   <td>{fmtHora(d.fechaCarga)}</td>
                   <td className="derecha">
-                    {esAdmin && (
+                    {(
                       <button type="button" className="btn peligro chico" onClick={() => eliminar(d)}>
                         Eliminar
                       </button>

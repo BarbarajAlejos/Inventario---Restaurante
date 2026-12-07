@@ -120,6 +120,7 @@ public class VentasService {
         doc.setTurno(turno);
         doc.setNombreArchivo(archivo.getOriginalFilename() == null ? "ventas.pdf" : archivo.getOriginalFilename());
         doc.setFechaCarga(LocalDateTime.now());
+        doc.setTotalVenta(com.inventario.backend.util.TotalPos.extraer(texto));
         doc = documentos.save(doc);
 
         Map<String, ProductoVendible> catalogo = catalogo();

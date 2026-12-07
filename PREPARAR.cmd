@@ -14,7 +14,7 @@ cd backend
 call mvnw.cmd -DskipTests package || goto error
 cd ..
 if not exist entrega mkdir entrega
-copy /Y backend\target\backend-1.0.0.jar entrega\inventario.jar >nul || goto error
+copy /Y backend\target\backend-0.0.1-SNAPSHOT.jar entrega\inventario.jar >nul || goto error
 copy /Y ABRIR.cmd entrega\ABRIR.cmd >nul
 copy /Y RESPALDAR.cmd entrega\RESPALDAR.cmd >nul
 echo Compilado. Falta copiar Java 17 compatible con Windows 8.1 a entrega\java y probar.

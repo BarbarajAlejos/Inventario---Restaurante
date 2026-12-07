@@ -127,7 +127,7 @@ export default function Recetas({ notify }) {
           <div className="formulario">
             <label>
               Buscar
-              <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Sandwich demo…" />
+              <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Bandeja, churrasco…" />
             </label>
             <div className="segmentos" role="group" aria-label="Filtrar recetas">
               {[

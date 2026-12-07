@@ -3,7 +3,7 @@ package com.inventario.backend.model;
 import jakarta.persistence.*;
 import lombok.Data;
 
-/** Nombre tal como aparece en el informe del POS (SANDWICH DEMO...). */
+/** Nombre tal como aparece en el informe del POS (BANDEJA, CHURRASCO 300G...). */
 @Entity
 @Table(name = "productos_vendibles")
 @Data

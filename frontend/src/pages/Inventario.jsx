@@ -128,11 +128,24 @@ export default function Inventario({ semana, setSemana, notify, irA }) {
     }).format(new Date());
 
     const gruposPdf = [
-      { titulo: 'BEBIDAS', productos: grupos.filter(([categoria]) => /bebida/i.test(categoria)) },
-      { titulo: 'ALMUERZOS', productos: grupos.filter(([categoria]) => !/bebida/i.test(categoria)) },
+      { titulo: 'BEBIDAS Y LICORES', productos: grupos.filter(([categoria]) => /bebida|licor|vaso/i.test(categoria)) },
+      { titulo: 'ALMUERZOS', productos: grupos.filter(([categoria]) => !/bebida|licor|vaso/i.test(categoria)) },
     ];
 
-    const paginas = gruposPdf.map(({ titulo, productos: gruposPagina }) => {
+    const bloques = gruposPdf.flatMap(({titulo, productos}) => {
+      const paginas = []; let actual = [], usados = 0;
+      for (const [categoria, lista] of productos) {
+        let resto = lista.slice();
+        while (resto.length) {
+          if (usados >= 25) { paginas.push(actual); actual = []; usados = 0; }
+          const parte = resto.splice(0, 26 - usados - 1);
+          actual.push([categoria, parte]); usados += parte.length + 1;
+        }
+      }
+      if (actual.length || !paginas.length) paginas.push(actual);
+      return paginas.map((productos, i) => ({titulo: titulo + (i ? ` · continuación ${i+1}` : ""), productos}));
+    });
+    const paginas = bloques.map(({ titulo, productos: gruposPagina }, indicePagina) => {
       const productosHtml = gruposPagina.map(([categoria, lista]) => {
         const filasProductos = lista.map((producto) => {
           const filaInicial = mapa[producto.id]?.[dias[0]];
@@ -140,12 +153,12 @@ export default function Inventario({ semana, setSemana, notify, irA }) {
           const celdasDias = dias.map((fecha) => {
             const fila = mapa[producto.id]?.[fecha];
             const entra = fila ? fila.entradas : 0;
-            const sale = fila ? fila.salidas + fila.salidasManuales : 0;
+            const sale = fila ? num(fila.salidas) + num(fila.salidasManuales) : 0;
             const total = fila ? fila.stockFinal : 0;
-            const ajuste = fila && fila.ajuste !== 0
+            const ajuste = fila && num(fila.ajuste) !== 0
               ? `<small class="ajuste">${fila.ajuste > 0 ? '+' : ''}${escaparHtml(fila.ajuste)}</small>`
               : '';
-            const claseTotal = fila && fila.ajuste !== 0 ? ' total modificado' : ' total';
+            const claseTotal = fila && num(fila.ajuste) !== 0 ? ' total modificado' : ' total';
             return `<td class="num">${escaparHtml(entra)}</td><td class="num">${escaparHtml(sale)}</td><td class="num${claseTotal}">${escaparHtml(total)}${ajuste}</td>`;
           }).join('');
           const vieneClase = filaInicial?.vieneEditado ? ' viene editado' : ' viene';
@@ -163,39 +176,40 @@ export default function Inventario({ semana, setSemana, notify, irA }) {
       const subCabecera = dias.map(() => '<th>Entra</th><th>Sale</th><th>Total</th>').join('');
       const contenido = productosHtml || '<tr><td class="vacio" colspan="23">No hay productos en esta categoría.</td></tr>';
 
-      return `<section class="pagina"><header><div class="marca">CONTROL DE INVENTARIO</div><h1>${titulo}</h1><p class="meta">Semana del ${fmtCorta(dias[0])} al ${fmtLarga(dias[6])} · Lunes a domingo</p></header><table><colgroup><col class="col-producto"><col class="col-viene">${dias.map(() => '<col class="col-dia"><col class="col-dia"><col class="col-dia">').join('')}</colgroup><thead><tr><th rowspan="2" class="producto">Producto</th><th rowspan="2">Viene</th>${cabeceraDias}</tr><tr>${subCabecera}</tr></thead><tbody>${contenido}</tbody></table><footer><span>Sale = ventas del POS + salidas manuales. Los ajustes se resaltan en rojo.</span><span>Generado: ${escaparHtml(fechaGeneracion)}</span></footer></section>`;
+      return `<section class="pagina" style="--alto-fila:${Math.min(17, 238 / Math.max(1, gruposPagina.reduce((n, [,lista]) => n + lista.length + 1, 0)))}mm"><header><div class="marca">BA GESTIÓN EMPRESARIAL · CONTROL DE INVENTARIO</div><h1>${escaparHtml(titulo)}</h1><p class="meta">Semana del ${fmtCorta(dias[0])} al ${fmtLarga(dias[6])} · Lunes a domingo</p></header><table><colgroup><col class="col-producto"><col class="col-viene">${dias.map(() => '<col class="col-dia"><col class="col-dia"><col class="col-dia">').join('')}</colgroup><thead><tr><th rowspan="2" class="producto">Producto</th><th rowspan="2">Viene</th>${cabeceraDias}</tr><tr>${subCabecera}</tr></thead><tbody>${contenido}</tbody></table><footer><span>Sale = ventas del POS + salidas manuales. Los ajustes se resaltan en rojo.</span><span>Página ${indicePagina + 1} de ${bloques.length} · Generado: ${escaparHtml(fechaGeneracion)}</span></footer></section>`;
     }).join('');
 
     ventana.document.open();
     ventana.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Inventario semanal ${dias[0]} a ${dias[6]}</title><style>
-      @page { size: A3 landscape; margin: 8mm; }
+      @page { size: A3 landscape; margin: 4mm; }
       * { box-sizing: border-box; }
-      body { margin: 0; color: #45413F; font: 8pt Arial, sans-serif; }
+      body { margin: 0; color: #45413F; font: 16pt "Times New Roman", serif; }
       .pagina { page-break-after: always; break-after: page; }
       .pagina:last-child { page-break-after: auto; break-after: auto; }
-      header { margin-bottom: 7px; border-bottom: 2px solid #E9A19A; padding-bottom: 5px; }
-      .marca { color: #788879; font-size: 8pt; font-weight: bold; letter-spacing: 1.4px; }
+      header { margin-bottom: 7px; border-bottom: 2px solid #50121D; padding-bottom: 5px; }
+      .marca { color: #788879; font-size: 10pt; font-weight: bold; letter-spacing: 1.4px; }
       h1 { margin: 3px 0; color: #45413F; font-size: 19pt; letter-spacing: .5px; }
-      .meta { margin: 2px 0 0; color: #66605c; font-size: 8pt; }
+      .meta { margin: 2px 0 0; color: #66605c; font-size: 10pt; }
       table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-      col.col-producto { width: 19%; } col.col-viene { width: 4.5%; } col.col-dia { width: 3.64%; }
-      th, td { border: 1px solid #d8d2cd; padding: 4px 3px; vertical-align: middle; }
+      col.col-producto { width: 10%; } col.col-viene { width: 4%; } col.col-dia { width: 4.095238%; }
+      th, td { border: 1px solid #d8d2cd; padding: 2px 1px; vertical-align: middle; }
       thead th { background: #f4e8e5; color: #45413F; text-align: center; font-weight: 700; }
-      thead th.dia { background: #E9A19A; color: #3e3734; font-size: 8pt; }
-      thead th.dia small { display: block; font-size: 7pt; font-weight: 500; margin-top: 2px; }
-      thead tr:nth-child(2) th { background: #f7f3ef; font-size: 7pt; }
+      thead th.dia { background: #50121D; color: #ffffff; font-size: 13pt; }
+      thead th.dia small { display: block; font-size: 9pt; font-weight: 500; margin-top: 2px; }
+      thead tr:nth-child(2) th { background: #f7f3ef; font-size: 11pt; }
       th.producto { text-align: left; }
+      tbody tr { height: var(--alto-fila); break-inside: avoid; }
       tbody th.producto { text-align: left; font-weight: 600; overflow-wrap: anywhere; }
-      td.num { text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      td.num { text-align: center; font-variant-numeric: tabular-nums; white-space: normal; overflow-wrap: anywhere; }
       tbody tr:nth-child(odd) { background: #fcfaf8; }
-      tr.categoria th { background: #A9B8A5; color: #343b33; text-align: left; padding: 4px 6px; font-size: 8pt; }
+      tr.categoria th { background: #E8DECE; color: #343b33; text-align: left; padding: 4px 6px; font-size: 10pt; }
       td.total { font-weight: 700; }
       td.modificado { background: #f9dddd; color: #a32626; }
       td.viene.editado { background: #f9dddd; color: #a32626; font-weight: 700; }
-      .ajuste { color: #a32626; font-size: 6pt; vertical-align: super; margin-left: 1px; }
+      .ajuste { color: #a32626; font-size: 10pt; display: block; line-height: 1; }
       .vacio { text-align: center; padding: 16px; color: #777; }
-      footer { display: flex; justify-content: space-between; gap: 12px; margin-top: 7px; padding-top: 5px; border-top: 1px solid #d8d2cd; color: #6b6560; font-size: 7pt; }
-      @media screen { body { background: #eee; padding: 16px; } .pagina { background: white; width: 100%; max-width: 400mm; min-height: 275mm; margin: 0 auto 16px; padding: 8mm; box-shadow: 0 2px 10px #bbb; } }
+      footer { display: flex; justify-content: space-between; gap: 12px; margin-top: 7px; padding-top: 5px; border-top: 1px solid #d8d2cd; color: #6b6560; font-size: 9pt; }
+      @media screen { body { background: #eee; padding: 16px; } .pagina { background: white; width: 100%; max-width: 412mm; min-height: 289mm; margin: 0 auto 16px; padding: 0; box-shadow: 0 2px 10px #bbb; } }
     </style></head><body>${paginas}<script>window.onload = () => { window.focus(); window.print(); }; window.onafterprint = () => window.close();</script></body></html>`);
     ventana.document.close();
   };
@@ -373,7 +387,7 @@ function Celdas({ producto, fila, onEditar }) {
       </>
     );
   }
-  const sale = fila.salidas + fila.salidasManuales;
+  const sale = num(fila.salidas) + num(fila.salidasManuales);
   const bajo = fila.stockFinal < producto.stockMinimo;
   const clase = fila.stockFinal < 0 ? ' negativo' : bajo ? ' bajo' : '';
   const comentario = fila.comentarioAjuste || 'Sin comentario registrado';
@@ -451,11 +465,11 @@ function EditarMovimiento({ producto, fecha, fila, onClose, onGuardado, notify }
           <div className="resultado"><dt>Calculado</dt><dd>{base ?? '—'}</dd></div>
         </dl>
         <label>Conteo real al cierre (opcional)
-          <input inputMode="decimal" value={conteo} onChange={(e) => setConteo(e.target.value)} placeholder={fila && fila.ajuste !== 0 ? `Hoy queda ${fila.stockFinal} con ajuste de ${fila.ajuste}` : 'Déjalo vacío si no contaste'} />
+          <input inputMode="decimal" value={conteo} onChange={(e) => setConteo(e.target.value)} placeholder={fila && num(fila.ajuste) !== 0 ? `Hoy queda ${fila.stockFinal} con ajuste de ${fila.ajuste}` : 'Déjalo vacío si no contaste'} />
         </label>
         {diferencia !== null && diferencia !== 0 && <p className="nota aviso-diferencia">Diferencia contra lo calculado: <b>{diferencia > 0 ? '+' : ''}{diferencia}</b>. Se marcará en rojo y podrás consultar el comentario al pasar el cursor.</p>}
         <label>Comentario del ajuste (opcional)<input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej. merma, producto dañado o corrección de conteo" /></label>
-        {fila && fila.ajuste !== 0 && conteo === '' && <p className="nota">Este día tiene un ajuste de {fila.ajuste > 0 ? '+' : ''}{fila.ajuste}. Se conserva si no escribes un conteo nuevo. <button type="button" className="enlace" onClick={() => { setConteo(String(base)); setMotivo(''); }}>Quitar el ajuste</button></p>}
+        {fila && num(fila.ajuste) !== 0 && conteo === '' && <p className="nota">Este día tiene un ajuste de {fila.ajuste > 0 ? '+' : ''}{fila.ajuste}. Se conserva si no escribes un conteo nuevo. <button type="button" className="enlace" onClick={() => { setConteo(String(base)); setMotivo(''); }}>Quitar el ajuste</button></p>}
         <footer><button type="button" className="btn" onClick={onClose}>Cancelar</button><button type="submit" className="btn primario" disabled={!valido || guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button></footer>
       </form>
     </Modal>

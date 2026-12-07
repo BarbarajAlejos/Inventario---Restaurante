@@ -27,4 +27,7 @@ public class Documento {
 
     @Column(nullable = false)
     private LocalDateTime fechaCarga;
+
+    @Column(precision = 18, scale = 2)
+    private java.math.BigDecimal totalVenta;
 }
