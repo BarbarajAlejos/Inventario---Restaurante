@@ -281,7 +281,7 @@ export default function Inventario({ semana, setSemana, notify, irA }) {
             {turnosSemana === 0
               ? 'No hay PDFs de ventas cargados en esta semana.'
               : `${turnosSemana} ${turnosSemana === 1 ? 'turno cargado' : 'turnos cargados'} esta semana. Las ventas descontaron ${unidadesVendidas} unidades.`}{' '}
-           
+
           </p>
 
           <div className="hoja-marco" aria-busy={cargando}>
