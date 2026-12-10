@@ -27,4 +27,29 @@ public class Producto {
     /** Solo para agrupar en pantalla: "Carnes y proteínas", "Bebidas y licores". */
     @Column(length = 60)
     private String categoria;
+
+    @Column(nullable = false, columnDefinition = "boolean default true")
+    private boolean activo = true;
+    private java.time.LocalDate inactivoDesde;
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "producto_periodos_inactivos", joinColumns = @JoinColumn(name = "producto_id"))
+    private java.util.List<PeriodoInactivo> periodosInactivos = new java.util.ArrayList<>();
+
+    @Embeddable
+    @Data
+    public static class PeriodoInactivo {
+        private java.time.LocalDate desde;
+        private java.time.LocalDate hasta;
+    }
+
+    public static java.time.LocalDate lunesSiguiente(java.time.LocalDate fecha) {
+        return fecha.with(java.time.temporal.TemporalAdjusters.next(java.time.DayOfWeek.MONDAY));
+    }
+
+    public boolean visibleEn(java.time.LocalDate fecha) {
+        if (!activo && inactivoDesde != null && !fecha.isBefore(lunesSiguiente(inactivoDesde))) return false;
+        if (!activo && inactivoDesde == null) return false;
+        return periodosInactivos.stream().noneMatch(p -> !fecha.isBefore(p.getDesde()) && fecha.isBefore(p.getHasta()));
+    }
 }
