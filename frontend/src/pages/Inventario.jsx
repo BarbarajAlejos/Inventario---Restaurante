@@ -9,7 +9,9 @@ const signado = (n, signo) => (n === 0 ? '0' : `${signo}${n}`);
 const escaparHtml = (valor) => String(valor ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('\"', '&quot;').replaceAll("'", '&#39;');
 
 export default function Inventario({ semana, setSemana, notify, irA }) {
+  const [limpieza,setLimpieza]=useState(false);
   const [productos, setProductos] = useState([]);
+  const [ordenGrupos,setOrdenGrupos]=useState([]);
   const [filas, setFilas] = useState([]);
   const [docs, setDocs] = useState([]);
   const [alertas, setAlertas] = useState([]);
@@ -28,13 +30,13 @@ export default function Inventario({ semana, setSemana, notify, irA }) {
   const cargar = useCallback(async () => {
     setCargando(true);
     try {
-      const [p, f, d, a] = await Promise.all([
+      const [p, f, d, a, g] = await Promise.all([
         api.productos(),
         api.inventario(dias[0], dias[6]),
         api.documentos(),
-        api.alertas(dias[6]),
+        api.alertas(dias[6]), api.grupos(),
       ]);
-      setProductos(p);
+      setProductos(p); setOrdenGrupos(g);
       setFilas(f);
       setDocs(d);
       setAlertas(a);
@@ -66,12 +68,15 @@ export default function Inventario({ semana, setSemana, notify, irA }) {
   const grupos = useMemo(() => {
     const g = new Map();
     for (const p of productos) {
+      const limite = p.inactivoDesde ? toISO(addDays(mondayOf(fromISO(p.inactivoDesde)), 7)) : null;
+      const visible = dias.some(fecha => !(p.activo===false && (!limite || fecha>=limite)) && !(p.periodosInactivos||[]).some(r=>fecha>=r.desde && fecha<r.hasta));
+      if (!visible) continue;
       const c = p.categoria || 'Otros';
       if (!g.has(c)) g.set(c, []);
       g.get(c).push(p);
     }
-    return [...g.entries()];
-  }, [productos]);
+    return [...g.entries()].sort((a,b)=>(ordenGrupos.find(x=>x.nombre===a[0])?.orden??9999)-(ordenGrupos.find(x=>x.nombre===b[0])?.orden??9999));
+  }, [productos,ordenGrupos,dias]);
 
   const unidadesVendidas = filas.reduce((s, r) => s + r.salidas, 0);
   const turnosSemana = dias.reduce((s, f) => s + (docsPorDia[f]?.length || 0), 0);
@@ -113,7 +118,7 @@ export default function Inventario({ semana, setSemana, notify, irA }) {
 
   // Exporta la semana completa en dos páginas: bebidas y almuerzos.
   const guardarPdf = () => {
-    if (!filas.length) {
+    if (!filas.length || !grupos.length) {
       notify('Primero calcula la semana para generar la hoja de inventario.', 'error');
       return;
     }
@@ -127,24 +132,7 @@ export default function Inventario({ semana, setSemana, notify, irA }) {
       dateStyle: 'long', timeStyle: 'short',
     }).format(new Date());
 
-    const gruposPdf = [
-      { titulo: 'BEBIDAS Y LICORES', productos: grupos.filter(([categoria]) => /bebida|licor|vaso/i.test(categoria)) },
-      { titulo: 'ALMUERZOS', productos: grupos.filter(([categoria]) => !/bebida|licor|vaso/i.test(categoria)) },
-    ];
-
-    const bloques = gruposPdf.flatMap(({titulo, productos}) => {
-      const paginas = []; let actual = [], usados = 0;
-      for (const [categoria, lista] of productos) {
-        let resto = lista.slice();
-        while (resto.length) {
-          if (usados >= 25) { paginas.push(actual); actual = []; usados = 0; }
-          const parte = resto.splice(0, 26 - usados - 1);
-          actual.push([categoria, parte]); usados += parte.length + 1;
-        }
-      }
-      if (actual.length || !paginas.length) paginas.push(actual);
-      return paginas.map((productos, i) => ({titulo: titulo + (i ? ` · continuación ${i+1}` : ""), productos}));
-    });
+    const bloques = grupos.flatMap(([categoria,lista]) => Array.from({length:Math.ceil(lista.length/20)},(_,i)=>({titulo:categoria+(i?` · continuación ${i+1}`:''),productos:[[categoria,lista.slice(i*20,i*20+20)]]})));
     const paginas = bloques.map(({ titulo, productos: gruposPagina }, indicePagina) => {
       const productosHtml = gruposPagina.map(([categoria, lista]) => {
         const filasProductos = lista.map((producto) => {
@@ -176,41 +164,44 @@ export default function Inventario({ semana, setSemana, notify, irA }) {
       const subCabecera = dias.map(() => '<th>Entra</th><th>Sale</th><th>Total</th>').join('');
       const contenido = productosHtml || '<tr><td class="vacio" colspan="23">No hay productos en esta categoría.</td></tr>';
 
-      return `<section class="pagina" style="--alto-fila:${Math.min(17, 238 / Math.max(1, gruposPagina.reduce((n, [,lista]) => n + lista.length + 1, 0)))}mm"><header><div class="marca">BA GESTIÓN EMPRESARIAL · CONTROL DE INVENTARIO</div><h1>${escaparHtml(titulo)}</h1><p class="meta">Semana del ${fmtCorta(dias[0])} al ${fmtLarga(dias[6])} · Lunes a domingo</p></header><table><colgroup><col class="col-producto"><col class="col-viene">${dias.map(() => '<col class="col-dia"><col class="col-dia"><col class="col-dia">').join('')}</colgroup><thead><tr><th rowspan="2" class="producto">Producto</th><th rowspan="2">Viene</th>${cabeceraDias}</tr><tr>${subCabecera}</tr></thead><tbody>${contenido}</tbody></table><footer><span>Sale = ventas del POS + salidas manuales. Los ajustes se resaltan en rojo.</span><span>Página ${indicePagina + 1} de ${bloques.length} · Generado: ${escaparHtml(fechaGeneracion)}</span></footer></section>`;
+      return `<section class="pagina" style="--alto-fila:${Math.min(17, 218 / Math.max(1, gruposPagina.reduce((n, [,lista]) => n + lista.length + 1, 0)))}mm"><header><div class="marca">BA GESTIÓN EMPRESARIAL · CONTROL DE INVENTARIO</div><h1>${escaparHtml(titulo)}</h1><p class="meta">Semana del ${fmtCorta(dias[0])} al ${fmtLarga(dias[6])} · Lunes a domingo</p></header><table><colgroup><col class="col-producto"><col class="col-viene">${dias.map(() => '<col class="col-dia"><col class="col-dia"><col class="col-dia">').join('')}</colgroup><thead><tr><th rowspan="2" class="producto">Producto</th><th rowspan="2">Viene</th>${cabeceraDias}</tr><tr>${subCabecera}</tr></thead><tbody>${contenido}</tbody></table><footer><span>Sale = ventas del POS + salidas manuales. Los ajustes se resaltan en rojo.</span><span>Página ${indicePagina + 1} de ${bloques.length} · Generado: ${escaparHtml(fechaGeneracion)}</span></footer></section>`;
     }).join('');
 
     ventana.document.open();
     ventana.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Inventario semanal ${dias[0]} a ${dias[6]}</title><style>
       @page { size: A3 landscape; margin: 4mm; }
       * { box-sizing: border-box; }
-      body { margin: 0; color: #45413F; font: 16pt "Times New Roman", serif; }
+      @font-face { font-family: Inter; src: url('${new URL(import.meta.env.BASE_URL+'fonts/Inter-Regular.otf', window.location.origin).href}') format('opentype'); font-weight: 400; }
+      @font-face { font-family: Inter; src: url('${new URL(import.meta.env.BASE_URL+'fonts/Inter-SemiBold.otf', window.location.origin).href}') format('opentype'); font-weight: 600; }
+      @font-face { font-family: Inter; src: url('${new URL(import.meta.env.BASE_URL+'fonts/Inter-Bold.otf', window.location.origin).href}') format('opentype'); font-weight: 700; }
+      body { margin: 0; color: #30282C; font: 13pt Inter, Arial, sans-serif; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
       .pagina { page-break-after: always; break-after: page; }
       .pagina:last-child { page-break-after: auto; break-after: auto; }
-      header { margin-bottom: 7px; border-bottom: 2px solid #50121D; padding-bottom: 5px; }
-      .marca { color: #788879; font-size: 10pt; font-weight: bold; letter-spacing: 1.4px; }
-      h1 { margin: 3px 0; color: #45413F; font-size: 19pt; letter-spacing: .5px; }
-      .meta { margin: 2px 0 0; color: #66605c; font-size: 10pt; }
+      header { margin-bottom: 7px; border-bottom: 2px solid #702D40; padding-bottom: 5px; }
+      .marca { color: #702D40; font-size: 10pt; font-weight: bold; letter-spacing: 1.4px; }
+      h1 { margin: 3px 0; color: #30282C; font-size: 19pt; letter-spacing: .5px; }
+      .meta { margin: 2px 0 0; color: #71656A; font-size: 10pt; }
       table { width: 100%; border-collapse: collapse; table-layout: fixed; }
       col.col-producto { width: 10%; } col.col-viene { width: 4%; } col.col-dia { width: 4.095238%; }
-      th, td { border: 1px solid #d8d2cd; padding: 2px 1px; vertical-align: middle; }
-      thead th { background: #f4e8e5; color: #45413F; text-align: center; font-weight: 700; }
-      thead th.dia { background: #50121D; color: #ffffff; font-size: 13pt; }
+      th, td { border: 1px solid #E5DDE0; padding: 2px 1px; vertical-align: middle; }
+      thead th { background: #F0E5E8; color: #30282C; text-align: center; font-weight: 700; }
+      thead th.dia { background: #702D40; color: #ffffff; font-size: 13pt; }
       thead th.dia small { display: block; font-size: 9pt; font-weight: 500; margin-top: 2px; }
-      thead tr:nth-child(2) th { background: #f7f3ef; font-size: 11pt; }
+      thead tr:nth-child(2) th { background: #F8F7F7; font-size: 11pt; }
       th.producto { text-align: left; }
       tbody tr { height: var(--alto-fila); break-inside: avoid; }
       tbody th.producto { text-align: left; font-weight: 600; overflow-wrap: anywhere; }
       td.num { text-align: center; font-variant-numeric: tabular-nums; white-space: normal; overflow-wrap: anywhere; }
-      tbody tr:nth-child(odd) { background: #fcfaf8; }
-      tr.categoria th { background: #E8DECE; color: #343b33; text-align: left; padding: 4px 6px; font-size: 10pt; }
+      tbody tr:nth-child(odd) { background: #F8F7F7; }
+      tr.categoria th { background: #F0E5E8; color: #30282C; text-align: left; padding: 4px 6px; font-size: 10pt; }
       td.total { font-weight: 700; }
       td.modificado { background: #f9dddd; color: #a32626; }
       td.viene.editado { background: #f9dddd; color: #a32626; font-weight: 700; }
       .ajuste { color: #a32626; font-size: 10pt; display: block; line-height: 1; }
       .vacio { text-align: center; padding: 16px; color: #777; }
-      footer { display: flex; justify-content: space-between; gap: 12px; margin-top: 7px; padding-top: 5px; border-top: 1px solid #d8d2cd; color: #6b6560; font-size: 9pt; }
+      footer { display: flex; justify-content: space-between; gap: 12px; margin-top: 7px; padding-top: 5px; border-top: 1px solid #E5DDE0; color: #71656A; font-size: 9pt; }
       @media screen { body { background: #eee; padding: 16px; } .pagina { background: white; width: 100%; max-width: 412mm; min-height: 289mm; margin: 0 auto 16px; padding: 0; box-shadow: 0 2px 10px #bbb; } }
-    </style></head><body>${paginas}<script>window.onload = () => { window.focus(); window.print(); }; window.onafterprint = () => window.close();</script></body></html>`);
+    </style></head><body>${paginas}<script>window.onload = async () => { await Promise.all([400,600,700].map(w=>document.fonts.load(w+' 13pt Inter').catch(()=>[]))); await document.fonts.ready; window.focus(); window.print(); }; window.onafterprint = () => window.close();</script></body></html>`);
     ventana.document.close();
   };
 
@@ -218,7 +209,7 @@ export default function Inventario({ semana, setSemana, notify, irA }) {
     <section>
       <header className="cabecera">
         <div>
-          <h1>Inventario semanal</h1>
+          <h1>INVENTARIO SEMANAL</h1>
           <p className="sub">
             {fmtCorta(dias[0])} al {fmtLarga(dias[6])}. Cada día: lo que entra, lo que sale y lo que queda.
           </p>
@@ -245,12 +236,14 @@ export default function Inventario({ semana, setSemana, notify, irA }) {
           <button type="button" className="btn primario" onClick={calcular} disabled={calculando}>
             {calculando ? 'Calculando…' : 'Calcular semana'}
           </button>
+          <button type="button" className="btn" disabled={cargando || semana!==toISO(mondayOf(new Date()))} onClick={()=>setLimpieza(true)}>Limpiar día / Deshacer</button>
           <button type="button" className="btn" onClick={guardarPdf} disabled={cargando || filas.length === 0}>
             <span aria-hidden="true">↓ </span>Guardar PDF
           </button>
         </div>
       </header>
 
+      {limpieza && <LimpiezaDia dias={dias} grupos={grupos} onClose={()=>setLimpieza(false)} onDone={async mensaje=>{await cargar();notify(mensaje);}} notify={notify}/>}
       {alertas.length > 0 && (
         <div className="alerta" role="alert">
           <strong>
@@ -288,7 +281,7 @@ export default function Inventario({ semana, setSemana, notify, irA }) {
             {turnosSemana === 0
               ? 'No hay PDFs de ventas cargados en esta semana.'
               : `${turnosSemana} ${turnosSemana === 1 ? 'turno cargado' : 'turnos cargados'} esta semana. Las ventas descontaron ${unidadesVendidas} unidades.`}{' '}
-            Toca cualquier día de un producto para registrar entradas, botellas abiertas o un conteo.
+           
           </p>
 
           <div className="hoja-marco" aria-busy={cargando}>
@@ -526,4 +519,37 @@ function HistorialProducto({ producto, onClose }) {
       </footer>
     </Modal>
   );
+}
+
+function LimpiezaDia({dias,grupos,onClose,onDone,notify}) {
+  const [fecha,setFecha]=useState(dias.includes(toISO(new Date()))?toISO(new Date()):dias[0]);
+  const [alcance,setAlcance]=useState('todos');
+  const [grupo,setGrupo]=useState('');
+  const [ids,setIds]=useState([]);
+  const [campos,setCampos]=useState(['entradas']);
+  const [ocupado,setOcupado]=useState(false);
+  const [disponible,setDisponible]=useState(false);
+  const [revision,setRevision]=useState(0);
+  useEffect(()=>{let activo=true;setDisponible(false);api.estadoLimpieza(fecha).then(r=>{if(activo)setDisponible(r.disponible)}).catch(e=>{if(activo)notify(e.message,'error')});return()=>{activo=false}},[fecha,revision,notify]);
+  const lista=grupos.flatMap(([,ps])=>ps);
+  const seleccion=alcance==='todos'?lista.map(p=>p.id):alcance==='grupo'?(grupos.find(([g])=>g===grupo)?.[1]||[]).map(p=>p.id):ids;
+  const opciones=[['viene','Viene manual'],['entradas','Entradas'],['salidas','Salidas manuales'],['ajuste','Queda manual / ajustes'],['comentarios','Comentarios']];
+  const ejecutar=async deshacer=>{
+    if(!window.confirm(deshacer?'¿Recuperar los valores anteriores?':'¿Limpiar los campos seleccionados? Las ventas se conservan.'))return;
+    setOcupado(true);
+    try {if(deshacer)await api.deshacerLimpieza(fecha);else await api.limpiarDia({fecha,productos:seleccion,campos});setRevision(x=>x+1);await onDone(deshacer?'Limpieza deshecha.':'Inventario limpiado.');}catch(e){notify(e.message,'error')}finally{setOcupado(false)}
+  };
+  return <Modal titulo="Limpiar día de inventario" onClose={()=>{if(!ocupado)onClose()}} ancho="560px">
+    <fieldset disabled={ocupado} style={{border:0,padding:0,display:'grid',gap:12}}>
+      <label>Día <select value={fecha} onChange={e=>setFecha(e.target.value)}>{dias.map((d,i)=><option key={d} value={d}>{DIAS[i]} · {fmtCorta(d)}</option>)}</select></label>
+      <label>Productos <select value={alcance} onChange={e=>setAlcance(e.target.value)}><option value="todos">Todos</option><option value="grupo">Por grupo</option><option value="seleccion">Seleccionados</option></select></label>
+      {alcance==='grupo'&&<select value={grupo} onChange={e=>setGrupo(e.target.value)}><option value="">Seleccionar grupo</option>{grupos.map(([g])=><option key={g}>{g}</option>)}</select>}
+      {alcance==='seleccion'&&<div style={{maxHeight:180,overflow:'auto'}}>{lista.map(p=><label key={p.id} style={{display:'block'}}><input type="checkbox" checked={ids.includes(p.id)} onChange={e=>setIds(old=>e.target.checked?[...old,p.id]:old.filter(x=>x!==p.id))}/> {p.nombre}</label>)}</div>}
+      <strong>Campos a limpiar</strong>
+      {opciones.map(([k,t])=><label key={k}><input type="checkbox" checked={campos.includes(k)} onChange={e=>setCampos(old=>e.target.checked?[...old,k]:old.filter(x=>x!==k))}/> {t}</label>)}
+      <button type="button" className="btn" onClick={()=>setCampos(opciones.map(([k])=>k))}>Seleccionar todo</button>
+      <p className="sub">Las ventas automáticas se conservan. No se permite limpiar si hay movimientos posteriores.</p>
+      <div className="acciones"><button type="button" className="btn" disabled={!disponible} onClick={()=>ejecutar(true)}>Deshacer última limpieza del día</button><button type="button" className="btn primario" disabled={!seleccion.length||!campos.length} onClick={()=>ejecutar(false)}>Limpiar día</button></div>
+    </fieldset>
+  </Modal>;
 }

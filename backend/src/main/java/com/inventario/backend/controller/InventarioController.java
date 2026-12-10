@@ -62,6 +62,12 @@ public class InventarioController {
         return service.historialProducto(productoId);
     }
 
+    @PostMapping("/limpiar")
+    public void limpiar(@RequestBody InventarioService.LimpiezaRequest req,HttpSession session) { service.limpiar(req,(String)session.getAttribute("usuario")); }
+    @GetMapping("/limpieza")
+    public Map<String,Boolean> limpieza(@RequestParam("fecha") @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate fecha) { return Map.of("disponible",service.puedeDeshacer(fecha)); }
+    @PostMapping("/deshacer")
+    public void deshacer(@RequestParam("fecha") @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate fecha,HttpSession session) { service.deshacer(fecha,(String)session.getAttribute("usuario")); }
     @PutMapping("/manual")
     public InventarioDiario manual(@RequestBody ManualRequest req, HttpSession session) {
         return service.registrarManual(req, (String) session.getAttribute("usuario"));

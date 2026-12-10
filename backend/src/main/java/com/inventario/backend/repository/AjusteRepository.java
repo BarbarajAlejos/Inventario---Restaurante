@@ -8,6 +8,8 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 
 public interface AjusteRepository extends JpaRepository<Ajuste, Long> {
+    boolean existsByInventarioDiarioId(Long id);
+    java.util.Optional<Ajuste> findTopByInventarioDiarioIdOrderByIdDesc(Long id);
     java.util.Optional<Ajuste> findTopByInventarioDiarioIdAndTipoOrderByFechaAjusteDesc(Long inventarioDiarioId, String tipo);
 
     @Query("""

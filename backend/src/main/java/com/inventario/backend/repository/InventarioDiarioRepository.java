@@ -11,6 +11,7 @@ import java.util.Optional;
 
 public interface InventarioDiarioRepository extends JpaRepository<InventarioDiario, Long> {
     List<InventarioDiario> findByFecha(LocalDate fecha);
+    List<InventarioDiario> findByProductoId(Long id);
 
     List<InventarioDiario> findByFechaBetweenOrderByFechaAsc(LocalDate desde, LocalDate hasta);
 
