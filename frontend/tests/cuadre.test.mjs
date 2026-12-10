@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {formulario,resumen,ajusteVenta,actualizarFormulario,ventaPdf} from '../src/caja.js';
+const docs=[{id:1,total:500000},{id:2,total:800000}];
+const f={...formulario(100000),conteo:[850000,...Array(8).fill(null)],adicionales:[{concepto:'Nequi',valor:300000},{concepto:'Tarjeta',valor:200000}],gastos:[{concepto:'Gasto',valor:50000}]};
+assert.deepEqual(resumen(f,docs),{venta:1300000,contado:1350000,esperado:1350000,diferencia:0});
+assert.equal(resumen({...f,manual:1200000},docs).diferencia,100000);
+assert.equal(resumen({...f,manual:1400000},docs).diferencia,-100000);
+assert.equal(ajusteVenta({...f,manual:1200000},docs),-100000);
+assert.equal(resumen({...f,manual:100000},[]).venta,100000);
+assert.equal(resumen({...f,manual:100000},[{total:null}]).venta,100000);
+assert.equal(resumen(f,[{total:null}]).esperado,null);
+assert.equal(ventaPdf(docs.slice(1)),800000);
+assert.equal(ventaPdf(docs),1300000);
+assert.equal(resumen({...f,manual:0},docs).venta,0);
+const old={...f,cuadreV2:null,adicionales:[],electronicos:f.adicionales};
+assert.equal(resumen(old,docs).diferencia,0);
+assert.equal(resumen(actualizarFormulario(old),docs).diferencia,0);
+console.log('12 comprobaciones correctas');

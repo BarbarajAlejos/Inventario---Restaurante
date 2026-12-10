@@ -50,7 +50,17 @@ export const api = {
   actualizarProducto: (id, p) => request(`/productos/${id}`, enviar('PUT', p)),
   eliminarProducto: (id) => request(`/productos/${id}`, { method: 'DELETE' }),
 
+  identidadProducto: (id,nombre,categoria) => request(`/productos/${id}/identidad`,enviar('PUT',{nombre,categoria})),
+  renombrarGrupo: (anterior,nombre) => request('/productos/grupos/nombre',enviar('PUT',{anterior,nombre})),
+  grupos: () => request('/productos/grupos'),
+  crearGrupo: nombre => request('/productos/grupos', enviar('POST',{nombre})),
+  ordenarGrupos: nombres => request('/productos/grupos/orden', enviar('PUT',nombres)),
+  eliminarGrupo: nombre => request('/productos/grupos'+consulta({nombre}),{method:'DELETE'}),
+  estadoProducto: (id,activo) => request(`/productos/${id}/estado`,enviar('PUT',{activo})),
   // inventario
+  limpiarDia: cuerpo => request("/inventario/limpiar", enviar("POST", cuerpo)),
+  deshacerLimpieza: fecha => request("/inventario/deshacer"+consulta({fecha}), {method:"POST"}),
+  estadoLimpieza: fecha => request("/inventario/limpieza"+consulta({fecha})),
   inventario: (desde, hasta) => request(`/inventario${consulta({ desde, hasta })}`),
   alertas: (fecha) => request('/inventario/alertas' + consulta({ fecha })),
   rango: () => request('/inventario/rango'),
@@ -70,6 +80,7 @@ export const api = {
     if (fecha) f.append('fecha', fecha);
     return request('/pdf/procesar', { method: 'POST', body: f });
   },
+  cierresDelDia: fecha => request('/caja/dia/'+fecha),
   documentos: () => request('/documentos'),
   eliminarDocumento: (id) => request(`/documentos/${id}`, { method: 'DELETE' }),
 

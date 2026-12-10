@@ -43,11 +43,14 @@ public class ProductoController {
 
     @PutMapping("/{id}")
     public Producto actualizar(@PathVariable("id") Long id, @RequestBody Producto producto, HttpSession session) {
-        if ("CAJA".equals(session.getAttribute("rol"))) {
-            return service.actualizarStockInicial(id, producto.getStockActual());
-        }
         return service.actualizar(id, producto);
     }
+
+    @PutMapping("/{id}/identidad")
+    public Producto identidad(@PathVariable("id") Long id, @RequestBody java.util.Map<String,String> datos) { return service.identidad(id, datos.get("nombre"), datos.get("categoria")); }
+
+    @PutMapping("/{id}/estado")
+    public Producto estado(@PathVariable("id") Long id, @RequestBody java.util.Map<String,Boolean> datos) { return service.estado(id, Boolean.TRUE.equals(datos.get("activo"))); }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> eliminar(@PathVariable("id") Long id) {

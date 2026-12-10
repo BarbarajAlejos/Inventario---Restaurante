@@ -7,6 +7,7 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.transaction.support.TransactionTemplate;
 import java.nio.charset.StandardCharsets;
 @Component @Profile("local")
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name="app.catalogo.local",matchIfMissing=true)
 public class CatalogoLocal implements CommandLineRunner {
  private final JdbcTemplate jdbc; private final TransactionTemplate tx;
  public CatalogoLocal(JdbcTemplate jdbc, TransactionTemplate tx) { this.jdbc=jdbc; this.tx=tx; }
@@ -15,7 +16,7 @@ public class CatalogoLocal implements CommandLineRunner {
   if (jdbc.queryForObject("SELECT COUNT(*) FROM instalacion_catalogo", Integer.class)>0) return;
   String[] lines = new ClassPathResource("catalogo-restaurante.sql").getContentAsString(StandardCharsets.UTF_8).split("\\R");
   for (String table : new String[]{"productos","productos_vendibles","producto_vendible_alias","receta_detalle"}) {
-   if (jdbc.queryForObject("SELECT COUNT(*) FROM "+table,Integer.class)>0) throw new IllegalStateException("Catalogo local no vacio; revisar antes de importar");
+   if (jdbc.queryForObject("SELECT COUNT(*) FROM "+table,Integer.class)>0) return;
   }
   for(String line:lines) if(line.startsWith("ALTER TABLE")) jdbc.execute(line);
   tx.executeWithoutResult(status -> {

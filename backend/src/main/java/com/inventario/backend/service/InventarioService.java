@@ -63,6 +63,7 @@ public class InventarioService {
     @Transactional(readOnly = true)
     public List<InventarioDiario> listar(LocalDate desde, LocalDate hasta) {
         List<InventarioDiario> filas = inventario.findByFechaBetweenOrderByFechaAsc(desde, hasta);
+        filas.removeIf(i -> !i.getProducto().visibleEn(i.getFecha()));
         filas.forEach(this::adjuntarComentario);
         return filas;
     }
@@ -82,6 +83,7 @@ public class InventarioService {
             return List.of();
         }
         return inventario.findByFecha(f).stream()
+                .filter(i -> i.getProducto().visibleEn(f))
                 .filter(i -> i.getStockFinal().compareTo((i.getProducto().getStockMinimo() == null ? BigDecimal.ZERO : i.getProducto().getStockMinimo())) < 0)
                 .sorted(Comparator.comparing((InventarioDiario i) -> i.getProducto().getNombre()))
                 .collect(Collectors.toList());
@@ -128,6 +130,7 @@ public class InventarioService {
         List<InventarioDiario> resultado = new ArrayList<>();
         for (Producto p : productos.findAll()) {
             InventarioDiario fila = existentes.get(p.getId());
+            if (!p.visibleEn(fecha)) continue;
             if (fila == null) {
                 fila = new InventarioDiario();
                 fila.setFecha(fecha);
@@ -202,6 +205,7 @@ public class InventarioService {
             throw new IllegalArgumentException("Entradas y salidas deben ser cero o positivas.");
         }
 
+        if (!productos.findById(r.productoId()).orElseThrow().visibleEn(r.fecha())) throw new IllegalArgumentException("Producto inactivo para esta fecha.");
         recalcularDia(r.fecha()); // garantiza que existan las filas del día
         InventarioDiario fila = buscarFila(r.fecha(), r.productoId());
 
@@ -273,6 +277,65 @@ public class InventarioService {
         return buscarFila(r.fecha(), r.productoId());
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.inventario.backend.repository.LimpiezaInventarioRepository limpiezas;
+
+    public record LimpiezaRequest(LocalDate fecha, List<Long> productos, List<String> campos) {}
+    private void validarLimpieza(LocalDate fecha) {
+        LocalDate lunes = LocalDate.now(java.time.ZoneId.of("America/Bogota")).with(java.time.DayOfWeek.MONDAY);
+        if (fecha == null || fecha.isBefore(lunes) || fecha.isAfter(lunes.plusDays(6)))
+            throw new IllegalArgumentException("Solo se puede limpiar la semana actual.");
+        if (!documentos.fechasDesde(fecha.plusDays(1)).isEmpty() || inventario.fechasDesde(fecha.plusDays(1)).stream()
+            .flatMap(f -> inventario.findByFecha(f).stream()).anyMatch(i -> i.isVieneEditado() || i.getEntradas().signum()!=0 || i.getSalidasManuales().signum()!=0 || i.getAjuste().signum()!=0 || i.getSalidas().signum()!=0 || ajustes.existsByInventarioDiarioId(i.getId())))
+            throw new IllegalArgumentException("Existen movimientos posteriores. No se puede limpiar ni deshacer este día.");
+    }
+    private String cod(String s) { return s == null ? "-" : java.util.Base64.getEncoder().encodeToString(s.getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
+    private String dec(String s) { return s.equals("-") ? null : new String(java.util.Base64.getDecoder().decode(s), java.nio.charset.StandardCharsets.UTF_8); }
+    private String estado(InventarioDiario i) {
+        return String.join("|", i.getProducto().getId().toString(), i.getStockInicial().stripTrailingZeros().toPlainString(), Boolean.toString(i.isVieneEditado()), i.getEntradas().stripTrailingZeros().toPlainString(), i.getSalidasManuales().stripTrailingZeros().toPlainString(), i.getAjuste().stripTrailingZeros().toPlainString(), i.getSalidas().stripTrailingZeros().toPlainString(), i.getStockFinal().stripTrailingZeros().toPlainString(),
+            cod(comentario(i,"VIENE_MANUAL")), cod(comentario(i,"CONTEO_REAL")), cod(comentario(i,"SALIDA_MANUAL")), ajustes.findTopByInventarioDiarioIdOrderByIdDesc(i.getId()).map(a->a.getId().toString()).orElse("-"));
+    }
+    private String comentario(InventarioDiario i,String tipo) { return ajustes.findTopByInventarioDiarioIdAndTipoOrderByFechaAjusteDesc(i.getId(),tipo).map(Ajuste::getMotivo).orElse(null); }
+    private void nota(InventarioDiario i,String tipo,String motivo,String usuario) {
+        Ajuste a=new Ajuste(); a.setInventarioDiario(i); a.setTipo(tipo); a.setMotivo(motivo); a.setUsuario(usuario); a.setFechaAjuste(LocalDateTime.now());
+        BigDecimal valor=tipo.equals("VIENE_MANUAL")?i.getStockInicial():tipo.equals("SALIDA_MANUAL")?i.getSalidasManuales():i.getStockFinal();
+        a.setCantidadCalculada(valor); a.setCantidadReal(valor); ajustes.save(a);
+    }
+    @Transactional
+    public synchronized void limpiar(LimpiezaRequest r,String usuario) {
+        validarLimpieza(r.fecha());
+        if(r.productos()==null || r.productos().isEmpty() || r.campos()==null || r.campos().isEmpty() || !java.util.Set.of("viene","entradas","salidas","ajuste","comentarios").containsAll(r.campos())) throw new IllegalArgumentException("Selecciona productos y campos válidos.");
+        List<InventarioDiario> filas=inventario.findByFecha(r.fecha()).stream().filter(i->r.productos().contains(i.getProducto().getId()) && i.getProducto().visibleEn(r.fecha())).sorted(Comparator.comparing(i->i.getProducto().getId())).toList();
+        if(filas.isEmpty()) throw new IllegalArgumentException("No hay registros para limpiar. Calcula el día primero.");
+        var l=new com.inventario.backend.model.LimpiezaInventario(); l.setFecha(r.fecha()); l.setUsuario(usuario); l.setRespaldo(filas.stream().map(this::estado).collect(Collectors.joining("\n")));
+        for(var i:filas) {
+            if(r.campos().contains("viene")) i.setVieneEditado(false);
+            if(r.campos().contains("entradas")) i.setEntradas(BigDecimal.ZERO);
+            if(r.campos().contains("salidas")) i.setSalidasManuales(BigDecimal.ZERO);
+            if(r.campos().contains("ajuste")) i.setAjuste(BigDecimal.ZERO);
+            if(r.campos().contains("comentarios")) for(String t:List.of("VIENE_MANUAL","CONTEO_REAL","SALIDA_MANUAL")) nota(i,t,null,usuario);
+        }
+        inventario.flush(); recalcularDesde(r.fecha()); inventario.flush();
+        l.setEstadoPosterior(filas.stream().map(this::estado).collect(Collectors.joining("\n"))); limpiezas.save(l);
+    }
+    @Transactional(readOnly=true)
+    public boolean puedeDeshacer(LocalDate fecha) { return limpiezas.findFirstByFechaAndDeshechaFalseOrderByIdDesc(fecha).isPresent(); }
+    @Transactional
+    public synchronized void deshacer(LocalDate fecha,String usuario) {
+        validarLimpieza(fecha);
+        var l=limpiezas.findFirstByFechaAndDeshechaFalseOrderByIdDesc(fecha).orElseThrow(()->new IllegalArgumentException("No hay limpieza para deshacer."));
+        for(String linea:l.getEstadoPosterior().split("\n")) {
+            var i=buscarFila(fecha,Long.valueOf(linea.split("\\|",-1)[0]));
+            if(!estado(i).equals(linea) || !i.getProducto().visibleEn(fecha)) throw new IllegalArgumentException("Los registros cambiaron después de limpiar. No se pueden sobrescribir.");
+        }
+        for(String linea:l.getRespaldo().split("\n")) {
+            String[] v=linea.split("\\|",-1); var i=buscarFila(fecha,Long.valueOf(v[0]));
+            i.setStockInicial(new BigDecimal(v[1])); i.setVieneEditado(Boolean.parseBoolean(v[2])); i.setEntradas(new BigDecimal(v[3])); i.setSalidasManuales(new BigDecimal(v[4])); i.setAjuste(new BigDecimal(v[5]));
+            nota(i,"VIENE_MANUAL",dec(v[8]),usuario); nota(i,"CONTEO_REAL",dec(v[9]),usuario); nota(i,"SALIDA_MANUAL",dec(v[10]),usuario);
+        }
+        inventario.flush(); recalcularDesde(fecha); l.setDeshecha(true); limpiezas.save(l);
+    }
+
     // ------------------------------------------------------------------ internos
 
     private InventarioDiario buscarFila(LocalDate fecha, Long productoId) {
@@ -300,6 +363,9 @@ public class InventarioService {
     private BigDecimal stockInicialPara(LocalDate fecha, Producto p) {
         Optional<InventarioDiario> previa =
                 inventario.findFirstByProductoIdAndFechaLessThanOrderByFechaDesc(p.getId(), fecha);
+        while (previa.isPresent() && !p.visibleEn(previa.get().getFecha())) {
+            previa = inventario.findFirstByProductoIdAndFechaLessThanOrderByFechaDesc(p.getId(), previa.get().getFecha());
+        }
         if (previa.isPresent()) {
             return previa.get().getStockFinal();
         }

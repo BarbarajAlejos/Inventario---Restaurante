@@ -20,17 +20,5 @@ public class CierreCajaController {
   out.put("documentos",docs.size()); out.put("sinTotal",docs.stream().filter(d->d.getTotalVenta()==null).count());
   out.put("cierre",cierres.findById(fecha).orElse(null)); return out;
  }
- public record Solicitud(String contenido,String motivo,Long version){}
- @PutMapping("/{fecha}") @Transactional public CierreCaja guardar(@PathVariable LocalDate fecha,@RequestBody Solicitud req,HttpSession sesion){
-  if(req.contenido()==null || req.contenido().length()>30000) throw new IllegalArgumentException("Contenido inválido.");
-  var existente=cierres.findById(fecha); var c=existente.orElseGet(CierreCaja::new);
-  String usuario=String.valueOf(sesion.getAttribute("usuario"));
-  if(existente.isPresent()){
-   if(!Objects.equals(c.getVersion(),req.version())) throw new IllegalArgumentException("El cierre cambió. Recarga antes de editar.");
-   if(req.motivo()==null || req.motivo().isBlank() || req.motivo().length()>2000) throw new IllegalArgumentException("Indica el motivo de edición.");
-   var r=new RevisionCierre();r.setFecha(fecha);r.setMomento(LocalDateTime.now());r.setUsuario(usuario);r.setMotivo(req.motivo());r.setAnterior(c.getContenido());revisiones.save(r);
-  } else if(req.version()!=null) throw new IllegalArgumentException("Recarga el cierre.");
-  c.setFecha(fecha);c.setContenido(req.contenido());c.setUsuario(usuario);c.setActualizado(LocalDateTime.now());return cierres.saveAndFlush(c);
- }
  @GetMapping("/{fecha}/revisiones") public List<RevisionCierre> historial(@PathVariable LocalDate fecha){return revisiones.findByFechaOrderByIdDesc(fecha);}
 }

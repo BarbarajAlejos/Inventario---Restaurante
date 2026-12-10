@@ -7,8 +7,13 @@ const cantidad = (s) => Number(String(s || '0').replace(',', '.'));
 const filaNueva = () => ({ nombre: '', categoria: 'Carnes y proteínas', stockActual: '0', stockMinimo: '10' });
 
 export default function Productos({ notify, rol = 'ADMIN' }) {
-  const esAdmin = rol === 'ADMIN';
+  const esAdmin = rol === 'ADMIN' || rol === 'CAJA';
   const [productos, setProductos] = useState([]);
+  const [catalogo,setCatalogo]=useState([]);
+  const [busqueda,setBusqueda]=useState('');
+  const [filtro,setFiltro]=useState('activos');
+  const [cerrados,setCerrados]=useState({});
+  const [nuevoGrupo,setNuevoGrupo]=useState('');
   const [cambios, setCambios] = useState({});
   const [lote, setLote] = useState([filaNueva()]);
   const [cargando, setCargando] = useState(true);
@@ -16,7 +21,7 @@ export default function Productos({ notify, rol = 'ADMIN' }) {
 
   const cargar = useCallback(async () => {
     try {
-      setProductos(await api.productos());
+      const p=await api.productos(); setProductos(p); setCatalogo(await api.grupos());
       setCambios({});
     } catch (e) {
       notify(e.message, 'error');
@@ -28,15 +33,16 @@ export default function Productos({ notify, rol = 'ADMIN' }) {
   useEffect(() => { cargar(); }, [cargar]);
 
   const grupos = useMemo(() => {
-    const g = new Map();
+    const g = new Map(catalogo.map(x=>[x.nombre,[]]));
     for (const p of productos) {
+      if(!p.nombre.toLowerCase().includes(busqueda.toLowerCase()) || (filtro!=="todos" && (p.activo!==false)!==(filtro==="activos"))) continue;
       const c = p.categoria || 'Otros';
       if (!g.has(c)) g.set(c, []);
       g.get(c).push(p);
     }
     return [...g.entries()];
-  }, [productos]);
-  const categorias = useMemo(() => [...new Set(['Carnes y proteínas', 'Bebidas y licores', ...productos.map((p) => p.categoria).filter(Boolean)])], [productos]);
+  }, [productos,catalogo,busqueda,filtro]);
+  const categorias = useMemo(() => [...new Set([...catalogo.map(g=>g.nombre), ...productos.map((p) => p.categoria).filter(Boolean)])], [productos,catalogo]);
   const valor = (p, campo) => (cambios[p.id]?.[campo] ?? String(p[campo] ?? '0'));
   const editar = (p, campo, v) => setCambios((prev) => ({ ...prev, [p.id]: { ...prev[p.id], [campo]: v } }));
 
@@ -63,6 +69,10 @@ export default function Productos({ notify, rol = 'ADMIN' }) {
     catch (e) { notify(e.message, 'error'); }
   };
 
+  const accion=async(fn)=>{try{await fn();await cargar();}catch(e){notify(e.message,'error');}};
+  const renombrarGrupo=cat=>{const n=window.prompt('Nuevo nombre del grupo',cat);if(n!==null&&n.trim()!==cat)accion(()=>api.renombrarGrupo(cat,n.trim()));};
+  const editarIdentidad=p=>{const nombre=window.prompt('Nombre del producto',p.nombre);if(nombre===null)return;const categoria=window.prompt('Grupo del producto',p.categoria||'Otros');if(categoria===null)return;if(!categorias.includes(categoria.trim())){notify('Selecciona un grupo existente.','error');return;}accion(()=>api.identidadProducto(p.id,nombre.trim(),categoria.trim()));};
+  const mover=(cat,d)=>accion(async()=>{const a=catalogo.map(g=>g.nombre);const i=a.indexOf(cat);if(i+d<0||i+d>=a.length)return;[a[i],a[i+d]]=[a[i+d],a[i]];await api.ordenarGrupos(a);});
   const actualizarLote = (i, campo, valor) => setLote((prev) => prev.map((f, n) => n === i ? { ...f, [campo]: valor } : f));
   const guardarLote = async (e) => {
     e.preventDefault();
@@ -104,13 +114,14 @@ export default function Productos({ notify, rol = 'ADMIN' }) {
       </>}
 
       <h2 className="titulo-seccion">Catálogo de productos</h2>
-      {!cargando && productos.length === 0 ? <Vacio titulo="No hay productos">{esAdmin ? 'Agrega el primero arriba.' : 'Todavía no hay productos registrados.'}</Vacio> :
+      <div className="catalogo-controles"><input placeholder="Buscar producto" value={busqueda} onChange={e=>setBusqueda(e.target.value)}/><select value={filtro} onChange={e=>setFiltro(e.target.value)}><option value="activos">Activos</option><option value="inactivos">Inactivos</option><option value="todos">Todos</option></select>{esAdmin&&<><input placeholder="Nuevo grupo" value={nuevoGrupo} onChange={e=>setNuevoGrupo(e.target.value)}/><button className="btn" onClick={()=>accion(async()=>{await api.crearGrupo(nuevoGrupo);setNuevoGrupo('');})}>Crear grupo</button></>}</div>
+      {!cargando && productos.length === 0 && catalogo.length===0 ? <Vacio titulo="No hay productos">{esAdmin ? 'Agrega el primero arriba.' : 'Todavía no hay productos registrados.'}</Vacio> :
         <div className="tabla-marco"><table className="tabla"><thead><tr><th>Producto</th><th className="num">Stock inicial</th>{esAdmin && <th className="num">Mínimo</th>}<th /></tr></thead>
-          <tbody>{grupos.map(([cat, lista]) => <Fragment key={cat}><tr className="categoria"><th colSpan={esAdmin ? 4 : 3}>{cat}</th></tr>{lista.map((p) => {
+          <tbody>{grupos.map(([cat, lista]) => <Fragment key={cat}><tr className="categoria"><th colSpan={esAdmin ? 4 : 3}><div className="catalogo-grupo"><button className="btn chico" onClick={()=>setCerrados(o=>({...o,[cat]:!o[cat]}))}>{cerrados[cat]?'＋':'−'} {cat}</button><span>{lista.length} visibles</span>{esAdmin&&<><button className="btn chico" onClick={()=>mover(cat,-1)}>↑</button><button className="btn chico" onClick={()=>mover(cat,1)}>↓</button><button className="btn chico" onClick={()=>renombrarGrupo(cat)}>Editar nombre</button><button className="btn peligro chico" onClick={()=>{if(confirm(`¿Eliminar grupo ${cat}?`))accion(()=>api.eliminarGrupo(cat));}}>Eliminar grupo</button></>}</div></th></tr>{!cerrados[cat]&&lista.map((p) => {
             const sucio = cambios[p.id] && (valor(p, 'stockActual') !== String(p.stockActual) || (esAdmin && valor(p, 'stockMinimo') !== String(p.stockMinimo)));
-            return <tr key={p.id}><td>{p.nombre}</td><td className="num"><input className="celda-num" inputMode="decimal" aria-label={`Stock inicial de ${p.nombre}`} value={valor(p, 'stockActual')} onChange={(e) => editar(p, 'stockActual', e.target.value)} /></td>
+            return <tr key={p.id}><td>{p.nombre} {p.activo===false&&<small> · Inactivo</small>}</td><td className="num"><input className="celda-num" inputMode="decimal" aria-label={`Stock inicial de ${p.nombre}`} value={valor(p, 'stockActual')} onChange={(e) => editar(p, 'stockActual', e.target.value)} /></td>
               {esAdmin && <td className="num"><input className="celda-num" inputMode="decimal" aria-label={`Mínimo de ${p.nombre}`} value={valor(p, 'stockMinimo')} onChange={(e) => editar(p, 'stockMinimo', e.target.value)} /></td>}
-              <td className="derecha"><button type="button" className="btn primario chico" disabled={!sucio} onClick={() => guardar(p)}>Guardar</button>{esAdmin && <> <button type="button" className="btn peligro chico" onClick={() => eliminar(p)}>Eliminar</button></>}</td></tr>;
+              <td className="derecha"><button type="button" className="btn primario chico" disabled={!sucio} onClick={() => guardar(p)}>Guardar</button>{esAdmin && <> <button type="button" className="btn chico" onClick={()=>editarIdentidad(p)}>Editar producto</button> <button type="button" className="btn chico" onClick={()=>{if(confirm(`${p.activo===false ? `¿Reactivar ${p.nombre}? Recuperará el último stock registrado.` : `¿Desactivar ${p.nombre}? Si tiene existencias, se conservarán. Permanecerá visible hasta el domingo y se ocultará desde el próximo lunes.`}`))accion(()=>api.estadoProducto(p.id,p.activo===false));}}>{p.activo===false?'Reactivar':'Desactivar'}</button> <button type="button" className="btn peligro chico" onClick={() => eliminar(p)}>Eliminar</button></>}</td></tr>;
           })}</Fragment>)}</tbody>
         </table></div>}
     </section>

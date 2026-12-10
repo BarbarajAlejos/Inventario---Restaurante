@@ -54,6 +54,10 @@ export default function CargarVentas({ notify, onProcesado, irA, esAdmin = false
   );
 
   const procesar = async () => {
+    try {
+      if(fecha && (await api.cierresDelDia(fecha)).posterior &&
+        !window.confirm('Esta fecha tiene cierres finalizados. Revisa los PDF en Cierre de caja después de la carga. ¿Continuar?')) return;
+    } catch(e){notify(e.message,'error');return;}
     setProcesando(true);
     try {
       const r = await api.procesarPdf(archivo, fecha, turno);
@@ -76,7 +80,10 @@ export default function CargarVentas({ notify, onProcesado, irA, esAdmin = false
   };
 
   const eliminar = async (d) => {
-    if (!window.confirm(`¿Eliminar el ${d.turno} del ${fmtLarga(d.fecha)}? Se devuelven al inventario las unidades que había descontado.`)) return;
+    let aviso='';
+    try{if((await api.cierresDelDia(d.fecha)).posterior)aviso=' Después debes revisar el cierre de caja finalizado.';}
+    catch(e){notify(e.message,'error');return;}
+    if (!window.confirm(`¿Eliminar el ${d.turno} del ${fmtLarga(d.fecha)}? Se devuelven al inventario las unidades que había descontado.${aviso}`)) return;
     try {
       await api.eliminarDocumento(d.id);
       notify('Documento eliminado y inventario recalculado.');
