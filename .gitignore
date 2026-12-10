@@ -47,3 +47,15 @@ catalogo-restaurante.sql
 # Archivos comprimidos
 *.zip
 *.rar
+
+# Proteccion adicional
+**/entrega/
+**/java/bin/
+backend/src/main/resources/static/
+*.jar
+*.log
+*.sql
+*.7z
+*.local
+application-private.properties
+application-private.yml
