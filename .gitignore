@@ -1,24 +1,49 @@
+# Backend - Java/Maven
 backend/target/
-backend/src/main/resources/static/
+
+# Configuración con datos sensibles - NUNCA subir
+backend/src/main/resources/application.properties
+
+# PDFs (contienen datos reales de ventas del negocio)
+*.pdf
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Frontend (para cuando lo creemos)
 frontend/node_modules/
 frontend/dist/
-.idea/
-.vscode/
-*.iml
-.env
-.env.*
-*.local
-application-private.properties
-application-private.yml
+frontend/build/
+# Respaldos y bases de datos
+BA-respaldo-*/
 **/datos/
 **/respaldos/
-**/entrega/
-**/java/bin/
+*.backup
+*.bak
+*.dump
 *.mv.db
 *.trace.db
-*.backup
-*.dump
-*.pdf
-*.jar
+
+# Configuraciones privadas
+.env
+.env.*
+!.env.example
+application-local.properties
+application-local.yml
+application-postgres.properties
+
+# Catalogo privado
+catalogo-restaurante.sql
+
+# Documentacion interna
+/CONTEXTO_PROYECTO.md
+/ESTADO_ACTUAL.md
+
+# Scripts temporales
+/aplicar-borgona-v2.cjs
+
+# Archivos comprimidos
 *.zip
-*.log
+*.rar
