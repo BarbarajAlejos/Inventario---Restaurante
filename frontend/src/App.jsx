@@ -7,6 +7,7 @@ import Pendientes from './pages/Pendientes.jsx';
 import Productos from './pages/Productos.jsx';
 import Recetas from './pages/Recetas.jsx';
 import CierreCaja from './pages/CierreCaja.jsx';
+import HistorialCaja from './pages/HistorialCaja.jsx';
 
 const PAGINAS = [
   { id: 'inventario', nombre: 'Inventario' },
@@ -15,6 +16,7 @@ const PAGINAS = [
   { id: 'productos', nombre: 'Productos' },
   { id: 'recetas', nombre: 'Recetas', admin: true },
   { id: 'cierre', nombre: 'Cierre de caja' },
+  { id: 'historial-caja', nombre: 'Historial de caja' },
 ];
 
 function Login({ onLogin }) {
@@ -40,7 +42,7 @@ function Login({ onLogin }) {
   return (
     <div className="login-pantalla">
       <form className="login-tarjeta" onSubmit={entrar}>
-        <div className="login-marca">BA.</div>
+        <div className="login-marca"><img src="/BA.ico" alt="BA" /></div>
         <h1>Bienvenido a BA Gestión Empresarial</h1>
         <p className="sub">Inicia sesión para continuar.</p>
         <label>
@@ -73,6 +75,7 @@ function Login({ onLogin }) {
 export default function App() {
   const [sesion, setSesion] = useState(null);
   const [comprobando, setComprobando] = useState(true);
+  const [registroCaja, setRegistroCaja] = useState(null);
   const [pagina, setPagina] = useState('inventario');
   const [semana, setSemana] = useState(() => toISO(mondayOf(new Date())));
   const [pendientes, setPendientes] = useState(0);
@@ -122,6 +125,7 @@ export default function App() {
       await api.logout();
     } finally {
       setSesion(null);
+      setRegistroCaja(null);
       setPagina('inventario');
       setListo(false);
     }
@@ -136,7 +140,7 @@ export default function App() {
     <div className="app">
       <aside className="lateral">
         <div className="marca">
-          <div className="marca-identidad"><div><span className="marca-nombre">BA.</span></div></div>
+          <div className="marca-identidad"><div><span className="marca-nombre"><img src="/BA.ico" alt="BA" /></span></div></div>
         </div>
         <div className="sesion-lateral">
           <span>Sesión iniciada</span>
@@ -151,7 +155,7 @@ export default function App() {
               type="button"
               className={'nav' + (pagina === p.id ? ' activa' : '')}
               aria-current={pagina === p.id ? 'page' : undefined}
-              onClick={() => setPagina(p.id)}
+              onClick={() => { setRegistroCaja(null); setPagina(p.id); }}
             >
               {p.nombre}
               {p.id === 'pendientes' && pendientes > 0 && <span className="insignia">{pendientes}</span>}
@@ -161,7 +165,8 @@ export default function App() {
       </aside>
 
       <main>
-        {pagina === 'cierre' && <CierreCaja notify={notify} />}
+        {pagina === 'cierre' && <CierreCaja rol={sesion.rol} usuario={sesion.usuario} notify={notify} registroInicial={registroCaja} />}
+        {pagina === 'historial-caja' && <HistorialCaja abrir={r=>{setRegistroCaja(r);setPagina('cierre');}} />}
         {pagina === 'inventario' && listo && (
           <Inventario semana={semana} setSemana={setSemana} notify={notify} irA={setPagina} />
         )}

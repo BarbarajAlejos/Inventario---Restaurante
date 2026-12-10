@@ -93,7 +93,6 @@ public class AutenticacionConfig implements WebMvcConfigurer {
             String path = request.getRequestURI().substring(request.getContextPath().length());
             String method = request.getMethod();
             boolean escrituraCatalogo =
-                    (path.startsWith("/api/productos") && !("GET".equals(method) || ("PUT".equals(method) && path.matches("/api/productos/[0-9]+")))) ||
                     path.startsWith("/api/recetas") ||
                     path.startsWith("/api/alias") ||
                     path.startsWith("/api/pendientes");
